@@ -1,0 +1,535 @@
+{
+  "info": {
+    "name": "09 - Proyecto Final Local - Tickets API",
+    "description": "# Proyecto Final Local - Tickets API\n\nCollection para cerrar el curso usando una API local incluida en este proyecto standalone.\n\nFlujo sugerido:\n\n1. Health check\n2. Login y guardado de token\n3. Listado con filtros\n4. Creacion de ticket y guardado de ID\n5. Lectura del ticket creado\n6. Actualizacion parcial\n7. Cierre del ticket\n8. Casos negativos: sin token, validacion, 404 y conflicto\n9. Reset de datos para volver a grabar o practicar\n\nAntes de correrla:\n\n```bash\nnpm start\n```\n\nEnvironment esperado: `09_Proyecto_Final_Local.postman_environment.json`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3001"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "ticketId",
+      "value": ""
+    },
+    {
+      "key": "closedTicketId",
+      "value": "3"
+    }
+  ],
+  "item": [
+    {
+      "name": "Setup",
+      "item": [
+        {
+          "name": "01 - Health Check",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/final/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Servicio esta disponible', () => {",
+                  "    pm.expect(res.status).to.equal('ok');",
+                  "    pm.expect(res.service).to.include('Proyecto Final API');",
+                  "});",
+                  "",
+                  "pm.test('Content-Type es JSON', () => {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 - Login - Guardar Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"qa@atenea.com\",\n  \"password\": \"postman123\"\n}"
+            },
+            "url": "{{baseUrl}}/api/final/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Devuelve token y usuario', () => {",
+                  "    pm.expect(res).to.have.property('token');",
+                  "    pm.expect(res.user).to.have.property('role', 'tester');",
+                  "});",
+                  "",
+                  "pm.test('Guardar token en environment', () => {",
+                  "    pm.environment.set('token', res.token);",
+                  "    pm.expect(pm.environment.get('token')).to.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tickets - Happy Path",
+      "item": [
+        {
+          "name": "03 - Listar Tickets",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/final/tickets"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Data es un array con tickets', () => {",
+                  "    pm.expect(res.data).to.be.an('array');",
+                  "    pm.expect(res.data.length).to.be.greaterThan(0);",
+                  "});",
+                  "",
+                  "pm.test('Cada ticket tiene campos importantes', () => {",
+                  "    res.data.forEach(ticket => {",
+                  "        pm.expect(ticket).to.have.property('id');",
+                  "        pm.expect(ticket).to.have.property('title');",
+                  "        pm.expect(ticket).to.have.property('status');",
+                  "        pm.expect(ticket).to.have.property('priority');",
+                  "        pm.expect(ticket).to.have.property('requesterEmail');",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 - Filtrar Tickets High",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/final/tickets?priority=high&status=open",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "final",
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "priority",
+                  "value": "high"
+                },
+                {
+                  "key": "status",
+                  "value": "open"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Todos los tickets respetan los filtros', () => {",
+                  "    res.data.forEach(ticket => {",
+                  "        pm.expect(ticket.priority).to.equal('high');",
+                  "        pm.expect(ticket.status).to.equal('open');",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 - Crear Ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Error al pagar con tarjeta\",\n  \"description\": \"El usuario ve un error 500 cuando intenta finalizar el pago.\",\n  \"priority\": \"critical\",\n  \"requesterEmail\": \"cliente@example.com\",\n  \"assignee\": \"Equipo QA\",\n  \"tags\": [\"payments\", \"checkout\", \"regression\"]\n}"
+            },
+            "url": "{{baseUrl}}/api/final/tickets"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const ticket = pm.response.json();",
+                  "",
+                  "pm.test('Status 201 Created', () => {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('Devuelve el ticket creado', () => {",
+                  "    pm.expect(ticket.title).to.equal('Error al pagar con tarjeta');",
+                  "    pm.expect(ticket.priority).to.equal('critical');",
+                  "    pm.expect(ticket.status).to.equal('open');",
+                  "    pm.expect(ticket).to.have.property('id');",
+                  "});",
+                  "",
+                  "pm.test('Guardar ticketId para requests siguientes', () => {",
+                  "    pm.environment.set('ticketId', ticket.id);",
+                  "    pm.expect(Number(pm.environment.get('ticketId'))).to.be.greaterThan(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 - Obtener Ticket Creado",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/final/tickets/{{ticketId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const ticket = pm.response.json();",
+                  "const expectedId = Number(pm.environment.get('ticketId'));",
+                  "",
+                  "pm.test('Status 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Es el mismo ticket creado antes', () => {",
+                  "    pm.expect(ticket.id).to.equal(expectedId);",
+                  "    pm.expect(ticket.tags).to.include('payments');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 - Actualizar Ticket",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"in_progress\",\n  \"priority\": \"high\",\n  \"assignee\": \"Juan QA\"\n}"
+            },
+            "url": "{{baseUrl}}/api/final/tickets/{{ticketId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const ticket = pm.response.json();",
+                  "",
+                  "pm.test('Status 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Actualiza solo los campos enviados', () => {",
+                  "    pm.expect(ticket.status).to.equal('in_progress');",
+                  "    pm.expect(ticket.priority).to.equal('high');",
+                  "    pm.expect(ticket.assignee).to.equal('Juan QA');",
+                  "    pm.expect(ticket.title).to.equal('Error al pagar con tarjeta');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 - Cerrar Ticket",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/final/tickets/{{ticketId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('El ticket queda cerrado', () => {",
+                  "    pm.expect(res.message).to.equal('Ticket cerrado');",
+                  "    pm.expect(res.data.status).to.equal('closed');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Negative Tests",
+      "item": [
+        {
+          "name": "09 - Sin Token",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/final/tickets"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status 401 Unauthorized', () => {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test('Devuelve mensaje de auth', () => {",
+                  "    pm.expect(res.error).to.include('Authorization');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 - Crear Ticket Invalido",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Bug\",\n  \"description\": \"Faltan datos validos\",\n  \"priority\": \"urgent\",\n  \"requesterEmail\": \"no-es-email\"\n}"
+            },
+            "url": "{{baseUrl}}/api/final/tickets"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status 400 Bad Request', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test('Tiene mensaje de validacion', () => {",
+                  "    pm.expect(res).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 - Ticket No Existe",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/final/tickets/9999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status 404 Not Found', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "",
+                  "pm.test('Mensaje claro', () => {",
+                  "    pm.expect(res.error).to.equal('Ticket no encontrado');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 - Conflicto al Modificar Cerrado",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"open\"\n}"
+            },
+            "url": "{{baseUrl}}/api/final/tickets/{{ticketId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status 409 Conflict', () => {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test('Explica la regla de negocio', () => {",
+                  "    pm.expect(res.error).to.include('ticket cerrado');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Utilidad",
+      "item": [
+        {
+          "name": "13 - Reset Datos Locales",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/final/tickets"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "",
+                  "pm.test('Status 200', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Datos reiniciados', () => {",
+                  "    pm.expect(res.message).to.equal('Datos reiniciados');",
+                  "    pm.expect(res.data).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+

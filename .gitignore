@@ -1,0 +1,5 @@
+node_modules/
+.api.out.log
+.api.err.log
+report-proyecto-final.json
+npm-debug.log*

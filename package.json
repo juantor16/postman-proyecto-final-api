@@ -1,0 +1,14 @@
+{
+  "name": "postman-proyecto-final-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "API local de tickets para practicar testing con Postman y Newman.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node src/server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
