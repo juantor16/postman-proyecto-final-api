@@ -12,7 +12,7 @@ En esta práctica vas a usar una API local de tickets para aplicar lo que vimos 
 ## 1. Clonar el repo
 
 ```bash
-git clone URL_DEL_REPO
+git clone https://github.com/juantor16/postman-proyecto-final-api
 cd postman-proyecto-final-api
 ```
 
